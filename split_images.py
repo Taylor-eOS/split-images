@@ -1,34 +1,57 @@
 import os
-from PIL import Image
+from PIL import Image, ImageOps
 
-folder = "input"
+MAX = 16
+
+def ask_folder():
+    script_folder = os.path.dirname(os.path.abspath(__file__))
+    while True:
+        entry = input(f"Input folder ({script_folder}): ").strip().strip("'\"")
+        if not entry:
+            return script_folder
+        folder_path = os.path.expanduser(entry)
+        if os.path.isdir(folder_path):
+            return folder_path
+        print("Folder does not exist.")
+
+def ask_parts(axis):
+    while True:
+        entry = input(f"Number of parts along {axis}: ").strip()
+        int_entry = int(entry)
+        if entry.isdecimal() and int_entry > 0 and int_entry < MAX + 1:
+            return int_entry
+        print(f"Enter a whole number between 1 and {MAX}.")
 
 def get_jpg_files(folder_path):
     files = []
-    for name in os.listdir(folder_path):
-        if name.lower().endswith(('.jpg', '.jpeg', 'png')):
+    for name in sorted(os.listdir(folder_path)):
+        if name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
             files.append(name)
     return files
 
-def split_image(image_path):
-    img = Image.open(image_path)
+def split_image(image_path, parts_x, parts_y):
+    with Image.open(image_path) as source:
+        img = ImageOps.exif_transpose(source).convert("RGB")
     width, height = img.size
-    mid_x = width // 2
-    mid_y = height // 2
-    top_left = img.crop((0, 0, mid_x, mid_y))
-    top_right = img.crop((mid_x, 0, width, mid_y))
-    bottom_left = img.crop((0, mid_y, mid_x, height))
-    bottom_right = img.crop((mid_x, mid_y, width, height))
-    return top_left, top_right, bottom_left, bottom_right
+    if parts_x > width or parts_y > height:
+        raise ValueError(f"image is only {width}x{height} pixels")
+    tiles = []
+    for row in range(parts_y):
+        top = row * height // parts_y
+        bottom = (row + 1) * height // parts_y
+        for col in range(parts_x):
+            left = col * width // parts_x
+            right = (col + 1) * width // parts_x
+            tiles.append((row + 1, col + 1, img.crop((left, top, right, bottom))))
+    return tiles
 
-def save_quadrants(image_path, quadrants, output_folder):
+def save_tiles(image_path, tiles, output_folder):
     base_name = os.path.splitext(os.path.basename(image_path))[0]
-    suffixes = ['top_left', 'top_right', 'bottom_left', 'bottom_right']
-    for quadrant, suffix in zip(quadrants, suffixes):
-        out_path = os.path.join(output_folder, f"{base_name}_{suffix}.jpg")
-        quadrant.save(out_path, quality=95)
+    for row, col, tile in tiles:
+        out_path = os.path.join(output_folder, f"{base_name}_y{row:02d}_x{col:02d}.jpg")
+        tile.save(out_path, quality=95)
 
-def process_folder(folder_path):
+def process_folder(folder_path, parts_x, parts_y):
     jpg_files = get_jpg_files(folder_path)
     if not jpg_files:
         print("No files found in the given folder.")
@@ -38,11 +61,18 @@ def process_folder(folder_path):
     for name in jpg_files:
         image_path = os.path.join(folder_path, name)
         try:
-            quadrants = split_image(image_path)
-            save_quadrants(image_path, quadrants, output_folder)
+            tiles = split_image(image_path, parts_x, parts_y)
+            save_tiles(image_path, tiles, output_folder)
             print(f"Processed: {name}")
         except Exception as e:
             print(f"Failed to process {name}: {e}")
     print(f"Done. Output saved to: {output_folder}")
 
-process_folder(folder)
+def main():
+    folder_path = ask_folder()
+    parts_x = ask_parts("x")
+    parts_y = ask_parts("y")
+    process_folder(folder_path, parts_x, parts_y)
+
+if __name__ == "__main__":
+    main()
