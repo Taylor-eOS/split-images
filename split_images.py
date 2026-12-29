@@ -1,14 +1,16 @@
 import os
 from PIL import Image, ImageOps
 
+SCRIPT_FOLDER = os.path.dirname(os.path.abspath(__file__)) #not in use
+DESKTOP_FOLDER = os.path.expanduser("~/Desktop")
 MAX = 16
 
 def ask_folder():
-    script_folder = os.path.dirname(os.path.abspath(__file__))
+    input_folder = DESKTOP_FOLDER
     while True:
-        entry = input(f"Input folder ({script_folder}): ").strip().strip("'\"")
+        entry = input(f"Input folder ({input_folder}): ").strip().strip("'\"")
         if not entry:
-            return script_folder
+            return input_folder
         folder_path = os.path.expanduser(entry)
         if os.path.isdir(folder_path):
             return folder_path
@@ -56,7 +58,7 @@ def process_folder(folder_path, parts_x, parts_y):
     if not jpg_files:
         print("No files found in the given folder.")
         return
-    output_folder = os.path.join(folder_path, "split_output")
+    output_folder = folder_path
     os.makedirs(output_folder, exist_ok=True)
     for name in jpg_files:
         image_path = os.path.join(folder_path, name)
@@ -70,8 +72,8 @@ def process_folder(folder_path, parts_x, parts_y):
 
 def main():
     folder_path = ask_folder()
-    parts_x = ask_parts("x")
-    parts_y = ask_parts("y")
+    parts_x = ask_parts("X")
+    parts_y = ask_parts("Y")
     process_folder(folder_path, parts_x, parts_y)
 
 if __name__ == "__main__":
